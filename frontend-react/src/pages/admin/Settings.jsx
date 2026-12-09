@@ -1,15 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { settingsService } from '../../services/settingsService';
-import { authService } from '../../services/authService';
 import { useAdmin } from '../../contexts/AdminContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { FormSkeleton } from '../../components/admin/Skeleton';
 import {
   Card, Button, Collapsible, Input, Select, Textarea, AdminPageHeader, Tabs, Badge,
 } from '../../components/admin/UI';
-import { Save, Upload, Shield, Bell, Layout, Settings as SettingsIcon, Eye, EyeOff } from 'lucide-react';
+import { Save, Upload, Bell, Layout, Settings as SettingsIcon } from 'lucide-react';
 
-const TABS = ['General', 'Appearance', 'Site Info', 'Credentials', 'Notifications'];
+const TABS = ['General', 'Appearance', 'Site Info', 'Notifications'];
 
 const COLORS = [
   { value: '#16A34A', label: 'Green' },
@@ -25,7 +24,6 @@ const Settings = () => {
   const { refreshTheme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('General');
-  const [showPassword, setShowPassword] = useState(false);
 
   const [websiteName, setWebsiteName]       = useState('');
   const [logoText, setLogoText]             = useState('');
@@ -37,8 +35,6 @@ const Settings = () => {
   const [storeEmail, setStoreEmail]         = useState('');
   const [storePhone, setStorePhone]         = useState('');
   const [storeAddress, setStoreAddress]     = useState('');
-  const [adminUsername, setAdminUsername]   = useState('admin');
-  const [newPassword, setNewPassword]       = useState('');
 
   const load = async () => {
     try {
@@ -54,7 +50,6 @@ const Settings = () => {
       setStorePhone(d.storePhone || '');
       setStoreAddress(d.storeAddress || '');
       setTheme(d.theme || 'light');
-      setAdminUsername(d.adminUsername || 'admin');
     } catch { showToast('Failed to load settings.', 'error'); }
     finally  { setLoading(false); }
   };
@@ -65,21 +60,10 @@ const Settings = () => {
     if (e) e.preventDefault();
     showToast('Saving…', 'loading');
     try {
-      await settingsService.updateSettings({ websiteName, logoText, primaryColor, secondaryColor, footerText, maintenanceMode, storeEmail, storePhone, storeAddress, theme, adminUsername });
+      await settingsService.updateSettings({ websiteName, logoText, primaryColor, secondaryColor, footerText, maintenanceMode, storeEmail, storePhone, storeAddress, theme });
       showToast('Settings saved successfully', 'success');
       refreshTheme();
     } catch { showToast('Failed to save settings.', 'error'); }
-  };
-
-  const handleCredentials = async (e) => {
-    e.preventDefault();
-    showToast('Saving credentials…', 'loading');
-    try {
-      await settingsService.updateSettings({ adminUsername });
-      if (newPassword) await authService.updateCredentials(adminUsername, newPassword);
-      showToast('Credentials updated', 'success');
-      setNewPassword('');
-    } catch { showToast('Failed to update credentials.', 'error'); }
   };
 
   if (loading) return <FormSkeleton />;
@@ -176,42 +160,6 @@ const Settings = () => {
             <Button variant="primary" size="sm" icon={<Save size={14} />} onClick={handleSave}>Save Changes</Button>
           </div>
         </Card>
-      )}
-
-      {/* Credentials */}
-      {activeTab === 'Credentials' && (
-        <form onSubmit={handleCredentials} style={{ maxWidth: 500 }}>
-          <Card>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--color-border)' }}>
-              <Shield size={18} color="var(--color-primary)" />
-              <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--color-text)' }}>Security Settings</h3>
-            </div>
-            <Input id="settings_admin_username" name="admin_username" label="Admin Username" value={adminUsername} onChange={e => setAdminUsername(e.target.value)} required />
-            <div className="admin-form-group">
-              <label htmlFor="settings_new_password" className="admin-form-label">New Password <span style={{ color: 'var(--color-muted)', fontWeight: 400 }}>(optional)</span></label>
-              <div style={{ position: 'relative' }}>
-                <input
-                  id="settings_new_password"
-                  name="new_password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter new password"
-                  value={newPassword}
-                  onChange={e => setNewPassword(e.target.value)}
-                  className="admin-input"
-                  style={{ paddingRight: 40 }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(s => !s)}
-                  style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-muted)' }}
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-            <Button variant="primary" type="submit" icon={<Save size={15} />}>Update Credentials</Button>
-          </Card>
-        </form>
       )}
 
       {/* Notifications */}
