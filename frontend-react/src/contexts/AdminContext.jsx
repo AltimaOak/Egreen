@@ -1,6 +1,7 @@
 // Admin Authentication and Action Context
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import { authService } from '../services/authService';
+import Toast from '../components/admin/Toast';
 
 const AdminContext = createContext(null);
 
@@ -19,6 +20,23 @@ export const AdminProvider = ({ children }) => {
 
   useEffect(() => {
     refreshAuth();
+  }, []);
+
+  // Listen for session-replaced events dispatched by the API client when
+  // another device logs in with the same account. Show a warning toast,
+  // clear the local session, and force the UI back to the login screen.
+  useEffect(() => {
+    const handleSessionReplaced = async () => {
+      showToast(
+        'You were signed out because another device logged in with this account.',
+        'warning',
+        8000
+      );
+      await authService.logout();
+      refreshAuth();
+    };
+    window.addEventListener('auth:sessionReplaced', handleSessionReplaced);
+    return () => window.removeEventListener('auth:sessionReplaced', handleSessionReplaced);
   }, []);
 
   /**
@@ -80,6 +98,7 @@ export const AdminProvider = ({ children }) => {
       refreshAuth
     }}>
       {children}
+      <Toast />
     </AdminContext.Provider>
   );
 };
