@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAdmin } from '../../contexts/AdminContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import {
   LayoutDashboard, ShoppingBag, ShoppingCart, FolderTree,
-  Users, BarChart3, Settings, LogOut,
+  Users, BarChart3, Settings, LogOut, Shield,
   ChevronLeft, ChevronRight,
 } from 'lucide-react';
+import ChangePasswordModal from './ChangePasswordModal';
 
 const NAV_ITEMS = [
   { name: 'Dashboard',  path: '/admin',            icon: LayoutDashboard, end: true },
@@ -23,6 +24,7 @@ const Sidebar = ({ collapsed, setCollapsed }) => {
   const { logout, currentUser } = useAdmin();
   const { themeSettings } = useTheme();
   const navigate = useNavigate();
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   const displayName = currentUser?.username || themeSettings.adminName || 'Admin';
   const displayInitial = displayName.charAt(0).toUpperCase();
@@ -36,6 +38,7 @@ const Sidebar = ({ collapsed, setCollapsed }) => {
   };
 
   return (
+    <>
     <aside className={`admin-sidebar${collapsed ? ' collapsed' : ''}`}>
       {/* Brand */}
       <div className="admin-sidebar-brand">
@@ -91,6 +94,15 @@ const Sidebar = ({ collapsed, setCollapsed }) => {
           )}
         </div>
         <button
+          onClick={() => setChangePasswordOpen(true)}
+          title="Change Password"
+          className="admin-nav-item"
+          style={{ color: 'var(--color-text)', width: '100%', border: 'none', background: 'none' }}
+        >
+          <Shield size={17} className="nav-icon" />
+          {!collapsed && <span className="nav-label">Change Password</span>}
+        </button>
+        <button
           onClick={handleLogout}
           title="Logout"
           className="admin-nav-item"
@@ -101,6 +113,11 @@ const Sidebar = ({ collapsed, setCollapsed }) => {
         </button>
       </div>
     </aside>
+    <ChangePasswordModal
+      open={changePasswordOpen}
+      onClose={() => setChangePasswordOpen(false)}
+    />
+    </>
   );
 };
 
