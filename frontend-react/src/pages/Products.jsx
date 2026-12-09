@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchCatalogProducts } from '../services/catalogService';
 import FadeUp from '../components/FadeUp';
 import ProductDetailsModal from '../components/ProductDetailsModal';
+
 
 const categories = [
   { id: 'all', label: 'All Categories' },
@@ -19,6 +20,7 @@ const STANDARD_BRANDS = ['Dell', 'HP', 'Lenovo', 'Apple', 'Intel', 'Acer', 'Asus
 const Products = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
   const [productsList, setProductsList] = useState([]);
   
   const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || searchParams.get('search') || '');
@@ -93,21 +95,25 @@ const Products = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        setLoading(true);
-        const data = await fetchCatalogProducts();
-        const active = data.filter(p => p.status === 'Active');
-        setProductsList(active);
-      } catch (err) {
-        console.error('Error fetching products list', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProducts();
+  const fetchProducts = useCallback(async () => {
+    try {
+      setLoading(true);
+      setFetchError(null);
+      const data = await fetchCatalogProducts();
+      const active = data.filter(p => p.status === 'Active');
+      setProductsList(active);
+    } catch (err) {
+      console.error('Error fetching products list', err);
+      setFetchError(err?.message || 'Failed to load products. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchProducts();
+  }, [fetchProducts]);
+
 
   const { brandCounts, availableBrands } = useMemo(() => {
     const counts = {};
@@ -308,6 +314,22 @@ const Products = () => {
               <div style={{ display: 'inline-block', width: 36, height: 36, border: '3px solid #e2e8f0', borderTopColor: 'var(--primary, #0284c7)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', marginBottom: 12 }}></div>
               <p style={{ color: '#64748b', fontSize: '0.95rem' }}>Loading hardware catalog...</p>
             </div>
+          ) : fetchError ? (
+            <div style={{ textAlign: 'center', padding: '60px 20px', background: '#fff', borderRadius: 16, border: '1px solid #fee2e2' }}>
+              <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>⚠️</div>
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#991b1b', marginBottom: 8 }}>Failed to load products</h3>
+              <p style={{ color: '#64748b', fontSize: '0.9rem', maxWidth: 460, margin: '0 auto 16px' }}>
+                We were unable to load the product catalog. Please check your connection and try again.
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={fetchProducts}
+                style={{ padding: '8px 18px', fontSize: '0.875rem' }}
+              >
+                Retry
+              </button>
+            </div>
           ) : (
             <div className="product-grid" style={{ marginTop: '0' }}>
               {filteredProducts.length === 0 ? (
@@ -365,8 +387,8 @@ const Products = () => {
                             <span className="cpc-quote-tag">Price on Request</span>
                           )}
                         </div>
-                        <div className={`cpc-stock-pill ${p.stock > 0 ? 'in' : 'out'}`}>
-                          {p.stock > 0 ? '● In Stock' : '○ Out of stock'}
+                        <div className={`cpc-stock-pill ${(p.inStock ?? p.stock > 0) ? 'in' : 'out'}`}>
+                          {(p.inStock ?? p.stock > 0) ? '● In Stock' : '○ Out of stock'}
                         </div>
                       </div>
 
@@ -388,17 +410,17 @@ const Products = () => {
                         </button>
 
                         <a 
-                          href={`https://wa.me/919867760106?text=${encodeURIComponent(`Hi, I would like to place an order for the product: ${p.name}. Please share order and payment details.`)}`}
+                          href={`https://wa.me/919867760106?text=${encodeURIComponent(`Hi, I would like to enquire about the product: ${p.name}. Please share more details and availability.`)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="cpc-btn-secondary"
-                          title="Order on WhatsApp"
+                          title="Enquire on WhatsApp"
                           style={{ gap: '4px', color: '#15803d', borderColor: '#bbf7d0', backgroundColor: '#f0fdf4' }}
                         >
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M12.012 2c-5.506 0-9.989 4.478-9.99 9.984a9.96 9.96 0 001.333 4.993L2 22l5.233-1.237a9.96 9.96 0 004.779 1.217h.004c5.505 0 9.988-4.478 9.989-9.985 0-2.669-1.038-5.176-2.925-7.062A9.923 9.923 0 0012.012 2zm5.82 14.364c-.244.686-1.42 1.309-1.956 1.391-.502.076-1.144.109-1.841-.115-.427-.137-.978-.315-1.693-.625-2.986-1.293-4.93-4.321-5.08-4.52-.148-.2-1.218-1.621-1.218-3.091 0-1.47.77-2.194 1.042-2.494.272-.3.593-.375.79-.375.198 0 .395.002.567.01.183.008.428-.069.669.51.244.58.837 2.046.91 2.194.074.148.123.324.025.52-.099.196-.148.318-.296.491-.148.173-.312.387-.446.52-.148.148-.303.309-.13.606.173.297.77 1.272 1.652 2.057 1.134 1.01 2.091 1.323 2.388 1.47.297.148.495.222.568.346.074.124.074.717-.17 1.403z"/>
                           </svg>
-                          Order
+                          Enquire
                         </a>
                       </div>
                     </div>
@@ -407,6 +429,7 @@ const Products = () => {
               )}
             </div>
           )}
+
         </div>
       </div>
 
