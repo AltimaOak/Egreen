@@ -254,8 +254,9 @@ const Services = () => {
 
   const handleWhatsAppInquiry = (title) => {
     const text = encodeURIComponent(`Hello Egreen Technology team, I would like to inquire about: "${title}". Please share details and pricing.`);
-    window.open(`https://wa.me/919867760106?text=${text}`, '_blank');
+    window.open(`https://wa.me/919867760106?text=${text}`, '_blank', 'noopener,noreferrer');
   };
+
 
   return (
     <div className="simple-services-page">
