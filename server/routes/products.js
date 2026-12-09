@@ -1,6 +1,6 @@
 const express = require('express');
 const { z } = require('zod');
-const { protect, optionalUser } = require('../middleware/authMiddleware');
+const { protect } = require('../middleware/authMiddleware');
 const requireAdmin = require('../middleware/requireAdmin');
 const validate = require('../middleware/validateMiddleware');
 const { productListLimiter } = require('../middleware/rateLimiter');
@@ -17,6 +17,19 @@ const {
 } = require('../controllers/productController');
 
 const router = express.Router();
+
+const publicCatalogCache = (req, res, next) => {
+  res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+  next();
+};
+
+const productsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  search: z.string().max(100).optional(),
+  category: z.string().max(100).optional(),
+  brand: z.string().max(100).optional(),
+});
 
 const baseProductSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200),
@@ -58,10 +71,11 @@ const variantParamsSchema = z.object({
   variantId: z.coerce.number().int().positive(),
 });
 
-// Public routes with rate limiting to prevent enumeration and scraping.
-// Authenticated admins can pass `?includeInactive=true` to see draft/inactive products.
-router.get('/', productListLimiter, optionalUser, list);
-router.get('/:id', productListLimiter, optionalUser, validate.validateParams(productIdSchema), getById);
+// Public routes with rate limiting and edge caching.
+// Public routes never read the Authorization header and return active products only.
+router.get('/', productListLimiter, publicCatalogCache, validate.validateQuery(productsQuerySchema), list);
+router.get('/:id', productListLimiter, publicCatalogCache, validate.validateParams(productIdSchema), getById);
+
 
 // Admin routes
 router.post('/', protect, requireAdmin, validate(baseProductSchema), create);
