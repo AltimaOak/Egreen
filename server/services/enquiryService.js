@@ -1,18 +1,23 @@
 const prisma = require('../utils/prisma');
 const AppError = require('../utils/AppError');
 
-// Simple HTML-escaping to reduce XSS risk in user-submitted text
-const sanitize = (str) => {
-  if (!str) return str;
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#x27;');
-};
-
 const createEnquiry = async (data, userId) => {
+  // Honeypot check: if filled, return success without saving
+  if (data.website && typeof data.website === 'string' && data.website.trim().length > 0) {
+    return {
+      id: 0,
+      userId: userId || null,
+      name: data.name?.trim().slice(0, 100) || '',
+      email: data.email?.trim().slice(0, 254) || '',
+      phone: data.phone ? data.phone.trim().slice(0, 30) : null,
+      companyName: data.companyName ? data.companyName.trim().slice(0, 150) : null,
+      productId: data.productId || null,
+      message: data.message?.trim().slice(0, 2000) || '',
+      status: 'new',
+      createdAt: new Date(),
+    };
+  }
+
   const { name, email, phone, companyName, productId, message } = data;
 
   // Validate product exists if productId provided
@@ -26,21 +31,21 @@ const createEnquiry = async (data, userId) => {
   const enquiry = await prisma.enquiry.create({
     data: {
       userId: userId || null,
-      name: sanitize(name),
-      email: sanitize(email),
-      phone: phone ? sanitize(phone) : null,
-      companyName: companyName ? sanitize(companyName) : null,
+      name: name.trim().slice(0, 100),
+      email: email.trim().slice(0, 254),
+      phone: phone ? phone.trim().slice(0, 30) : null,
+      companyName: companyName ? companyName.trim().slice(0, 150) : null,
       productId: productId || null,
-      message: sanitize(message),
+      message: message.trim().slice(0, 2000),
     },
     include: {
       product: { select: { id: true, name: true } },
     },
   });
 
-  // TODO: Offload enquiry confirmation email and staff notifications to a background worker (e.g. BullMQ/Redis)
   return enquiry;
 };
+
 
 const getUserEnquiries = async (userId) => {
   return prisma.enquiry.findMany({
