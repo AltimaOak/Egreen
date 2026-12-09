@@ -6,18 +6,6 @@ import { activityService } from './activityService';
 const AUTH_KEY = 'auth_session';
 const SESSION_DURATION = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
 
-/**
- * Hash a string to SHA-256 hex representation
- * @param {string} string
- * @returns {Promise<string>}
- */
-async function hashSHA256(string) {
-  const utf8 = new TextEncoder().encode(string);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', utf8);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
 export const authService = {
   /**
    * Log the admin in through the backend API. Only accounts with role 'admin'
@@ -97,20 +85,27 @@ export const authService = {
   },
 
   /**
-   * Update admin credentials stored in settings
-   * NOTE: admin login now authenticates against the backend database; these
-   * settings are no longer read by login. Kept for the Settings page UI.
-   * @param {string} newUsername
+   * Change the current user's password.
+   * Requires the current password to re-verify identity.
+   * @param {string} currentPassword
    * @param {string} newPassword
+   * @returns {Promise<{ success: boolean, error?: string }>}
    */
-  async updateCredentials(newUsername, newPassword) {
-    const storedSettings = storageService.load('settings', {});
-    storedSettings.adminUsername = newUsername;
-    if (newPassword) {
-      storedSettings.adminPasswordHash = await hashSHA256(newPassword);
+  async changePassword(currentPassword, newPassword) {
+    try {
+      await api.post('/api/auth/change-password', {
+        currentPassword,
+        newPassword,
+      });
+      return { success: true };
+    } catch (err) {
+      const apiError = err?.error;
+      const message =
+        err?.details?.[0]?.message ||
+        (typeof apiError === 'string' ? apiError : apiError?.message) ||
+        (typeof err?.message === 'string' ? err.message : null) ||
+        'Unable to change password.';
+      return { success: false, error: message };
     }
-    storageService.save('settings', storedSettings);
-    await activityService.logActivity('Credentials Updated', 'Admin login credentials updated.');
-    return true;
-  }
+  },
 };
