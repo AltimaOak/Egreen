@@ -3,6 +3,7 @@ const AppError = require('../utils/AppError');
 
 const listBrands = async () => {
   return prisma.brand.findMany({
+    take: 100,
     include: { _count: { select: { products: true } } },
     orderBy: { name: 'asc' },
   });
@@ -14,6 +15,7 @@ const getBrandById = async (id) => {
     include: {
       products: {
         where: { isActive: true },
+        take: 50,
         include: {
           category: { select: { id: true, name: true, slug: true } },
         },
