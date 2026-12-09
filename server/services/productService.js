@@ -86,14 +86,122 @@ const buildProductData = async (input, existing) => {
   return data;
 };
 
-const listProducts = async ({ category, brand, search, page = 1, limit = 20, includeInactive = false }) => {
-  const where = {};
+const publicProductSelect = {
+  id: true,
+  name: true,
+  slug: true,
+  sku: true,
+  description: true,
+  categoryId: true,
+  brandId: true,
+  condition: true,
+  stock: true, // internal for inStock computation
+  specs: true,
+  image: true,
+  price: true,
+  offerPrice: true,
+  rating: true,
+  seoTitle: true,
+  seoDescription: true,
+  features: true,
+  gallery: true,
+  isFeatured: true,
+  isActive: true,
+  category: { select: { id: true, name: true, slug: true } },
+  brand: { select: { id: true, name: true, slug: true } },
+  variants: {
+    select: {
+      id: true,
+      productId: true,
+      ram: true,
+      storage: true,
+      price: true,
+      offerPrice: true,
+      stock: true,
+      sku: true,
+      isDefault: true,
+    },
+  },
+};
 
-  // Public feed only shows active products. `includeInactive` is only ever
-  // true for authenticated admins (set by the controller).
-  if (!includeInactive) {
-    where.isActive = true;
+const formatPublicProduct = (p) => {
+  const { stock, variants, ...rest } = p;
+  const inStock = (typeof stock === 'number' ? stock : (parseInt(stock, 10) || 0)) > 0;
+  const formattedVariants = Array.isArray(variants)
+    ? variants.map((v) => {
+        const { stock: vStock, ...vRest } = v;
+        return {
+          ...vRest,
+          inStock: (typeof vStock === 'number' ? vStock : (parseInt(vStock, 10) || 0)) > 0,
+        };
+      })
+    : [];
+
+  return {
+    ...rest,
+    inStock,
+    variants: formattedVariants,
+  };
+};
+
+const listProducts = async ({ category, brand, search, page = 1, limit = 20 }) => {
+  const where = { isActive: true };
+
+  if (category && category !== 'all') {
+    where.category = { slug: category };
   }
+
+  if (brand) {
+    where.brand = { slug: brand };
+  }
+
+  if (search) {
+    where.OR = [
+      { name: { contains: search, mode: 'insensitive' } },
+      { specs: { contains: search, mode: 'insensitive' } },
+    ];
+  }
+
+  const skip = (page - 1) * limit;
+
+  const [productsRaw, total] = await Promise.all([
+    prisma.product.findMany({
+      where,
+      select: publicProductSelect,
+      skip,
+      take: limit,
+      orderBy: { createdAt: 'desc' },
+    }),
+    prisma.product.count({ where }),
+  ]);
+
+  const products = productsRaw.map(formatPublicProduct);
+
+  return {
+    products,
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  };
+};
+
+const getProductById = async (id) => {
+  const product = await prisma.product.findFirst({
+    where: { id, isActive: true },
+    select: publicProductSelect,
+  });
+
+  if (!product) {
+    throw new AppError('Product not found', 404);
+  }
+
+  return formatPublicProduct(product);
+};
+
+// Admin product queries: includes inactive products, retains numeric stock, imagePublicId, and timestamps
+const listAdminProducts = async ({ category, brand, search, page = 1, limit = 100 }) => {
+  const where = {};
 
   if (category && category !== 'all') {
     where.category = { slug: category };
@@ -137,9 +245,9 @@ const listProducts = async ({ category, brand, search, page = 1, limit = 20, inc
   };
 };
 
-const getProductById = async (id, includeInactive = false) => {
-  const product = await prisma.product.findFirst({
-    where: includeInactive ? { id } : { id, isActive: true },
+const getAdminProductById = async (id) => {
+  const product = await prisma.product.findUnique({
+    where: { id },
     include: productInclude,
   });
 
@@ -147,7 +255,10 @@ const getProductById = async (id, includeInactive = false) => {
     throw new AppError('Product not found', 404);
   }
 
-  return product;
+  return {
+    ...product,
+    stock: typeof product.stock === 'number' ? product.stock : (parseInt(product.stock, 10) || 0),
+  };
 };
 
 const createProduct = async (input) => {
@@ -266,6 +377,8 @@ const getVariantsByProductId = async (productId) => {
 module.exports = {
   listProducts,
   getProductById,
+  listAdminProducts,
+  getAdminProductById,
   createProduct,
   updateProduct,
   deleteProduct,
@@ -274,3 +387,4 @@ module.exports = {
   updateVariant,
   deleteVariant,
 };
+
