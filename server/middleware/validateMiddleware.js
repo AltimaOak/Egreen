@@ -18,5 +18,16 @@ const validateParams = (schema) => (req, res, next) => {
   }
 };
 
+const validateQuery = (schema) => (req, res, next) => {
+  try {
+    const parsed = schema.parse(req.query);
+    req.query = parsed;
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = validate;
 module.exports.validateParams = validateParams;
+module.exports.validateQuery = validateQuery;
