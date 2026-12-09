@@ -1,5 +1,4 @@
-
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   createBrowserRouter,
   RouterProvider,
@@ -12,9 +11,9 @@ import { ThemeProvider } from './contexts/ThemeContext';
 
 import Layout from './components/Layout';
 import ProtectedRoute from './components/admin/ProtectedRoute';
-import AdminLayout from './components/admin/AdminLayout';
+import ErrorBoundary from './components/ErrorBoundary';
 
-// Public pages
+// Public pages (kept in main bundle for immediate rendering)
 import Home from './pages/Home';
 import About from './pages/About';
 import Services from './pages/Services';
@@ -26,22 +25,37 @@ import Refund from './pages/legal/Refund';
 import Shipping from './pages/legal/Shipping';
 import Warranty from './pages/legal/Warranty';
 
-// Admin pages
-import AdminLogin from './pages/admin/Login';
-import Dashboard from './pages/admin/Dashboard';
-import AdminProducts from './pages/admin/Products';
-import ProductVariants from './pages/admin/ProductVariants';
-import Settings from './pages/admin/Settings';
-import NotFound from './pages/admin/NotFound';
-import Orders from './pages/admin/Orders';
-import Categories from './pages/admin/Categories';
-import Customers from './pages/admin/Customers';
-import Analytics from './pages/admin/Analytics';
+// Lazy-load admin layout and admin pages (isolates recharts, gsap, framer-motion from public bundle)
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
+const AdminLogin = lazy(() => import('./pages/admin/Login'));
+const Dashboard = lazy(() => import('./pages/admin/Dashboard'));
+const AdminProducts = lazy(() => import('./pages/admin/Products'));
+const ProductVariants = lazy(() => import('./pages/admin/ProductVariants'));
+const Settings = lazy(() => import('./pages/admin/Settings'));
+const NotFound = lazy(() => import('./pages/admin/NotFound'));
+const Orders = lazy(() => import('./pages/admin/Orders'));
+const Categories = lazy(() => import('./pages/admin/Categories'));
+const Customers = lazy(() => import('./pages/admin/Customers'));
+const Analytics = lazy(() => import('./pages/admin/Analytics'));
+
+const LoadingFallback = () => (
+  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
+    <div className="spinner" />
+  </div>
+);
+
+const withSuspense = (Component) => (
+  <Suspense fallback={<LoadingFallback />}>
+    <Component />
+  </Suspense>
+);
 
 const hostname = window.location.hostname.toLowerCase();
+const isDevHost = hostname === 'localhost' || hostname === '127.0.0.1';
 
 const isAdminHost =
-  hostname === 'admin.egreentechnology.co.in';
+  hostname === 'admin.egreentechnology.co.in' ||
+  (import.meta.env.DEV && isDevHost && window.location.pathname.startsWith('/admin'));
 
 const publicRoutes = [
   {
@@ -61,29 +75,7 @@ const publicRoutes = [
     ],
   },
 
-  { path: '/admin/login', element: <AdminLogin /> },
-
-  {
-    path: '/admin',
-    element: (
-      <ProtectedRoute>
-        <AdminLayout />
-      </ProtectedRoute>
-    ),
-    children: [
-      { index: true, element: <Dashboard /> },
-      { path: 'products', element: <AdminProducts /> },
-      { path: 'products/:id/variants', element: <ProductVariants /> },
-      { path: 'orders', element: <Orders /> },
-      { path: 'categories', element: <Categories /> },
-      { path: 'customers', element: <Customers /> },
-      { path: 'analytics', element: <Analytics /> },
-      { path: 'settings', element: <Settings /> },
-      { path: '*', element: <NotFound /> },
-    ],
-  },
-
-  { path: '*', element: <NotFound /> },
+  { path: '*', element: withSuspense(NotFound) },
 ];
 
 const adminRoutes = [
@@ -94,25 +86,25 @@ const adminRoutes = [
     element: <Navigate to="/admin" replace />,
   },
 
-  { path: '/admin/login', element: <AdminLogin /> },
+  { path: '/admin/login', element: withSuspense(AdminLogin) },
 
   {
     path: '/admin',
     element: (
       <ProtectedRoute>
-        <AdminLayout />
+        {withSuspense(AdminLayout)}
       </ProtectedRoute>
     ),
     children: [
-      { index: true, element: <Dashboard /> },
-      { path: 'products', element: <AdminProducts /> },
-      { path: 'products/:id/variants', element: <ProductVariants /> },
-      { path: 'orders', element: <Orders /> },
-      { path: 'categories', element: <Categories /> },
-      { path: 'customers', element: <Customers /> },
-      { path: 'analytics', element: <Analytics /> },
-      { path: 'settings', element: <Settings /> },
-      { path: '*', element: <NotFound /> },
+      { index: true, element: withSuspense(Dashboard) },
+      { path: 'products', element: withSuspense(AdminProducts) },
+      { path: 'products/:id/variants', element: withSuspense(ProductVariants) },
+      { path: 'orders', element: withSuspense(Orders) },
+      { path: 'categories', element: withSuspense(Categories) },
+      { path: 'customers', element: withSuspense(Customers) },
+      { path: 'analytics', element: withSuspense(Analytics) },
+      { path: 'settings', element: withSuspense(Settings) },
+      { path: '*', element: withSuspense(NotFound) },
     ],
   },
 
@@ -125,14 +117,17 @@ const router = createBrowserRouter(
 
 function App() {
   return (
-    <AdminProvider>
-      <ThemeProvider>
-        <AuthProvider>
-          <RouterProvider router={router} />
-        </AuthProvider>
-      </ThemeProvider>
-    </AdminProvider>
+    <ErrorBoundary>
+      <AdminProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <RouterProvider router={router} />
+          </AuthProvider>
+        </ThemeProvider>
+      </AdminProvider>
+    </ErrorBoundary>
   );
 }
 
 export default App;
+
