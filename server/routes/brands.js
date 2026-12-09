@@ -15,9 +15,15 @@ const brandSchema = z.object({
 
 const brandIdSchema = z.object({ id: z.coerce.number().int().positive() });
 
+const publicCatalogCache = (req, res, next) => {
+  res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+  next();
+};
+
 // Public routes
-router.get('/', list);
-router.get('/:id', validate.validateParams(brandIdSchema), getById);
+router.get('/', publicCatalogCache, list);
+router.get('/:id', publicCatalogCache, validate.validateParams(brandIdSchema), getById);
+
 
 // Admin routes
 router.post('/', protect, requireAdmin, validate(brandSchema), create);
