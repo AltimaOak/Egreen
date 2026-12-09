@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TopNav from './TopNav';
-import Toast from './Toast';
 
 const AdminLayout = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(window.innerWidth <= 768);
@@ -40,7 +39,6 @@ const AdminLayout = () => {
           </main>
         </div>
       </div>
-      <Toast />
     </div>
   );
 };
