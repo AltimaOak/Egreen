@@ -1,11 +1,5 @@
 // Default config settings for Egreen Admin Panel
 
-// Standard SHA-256 hash of "admin123" is "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9"
-export const ADMIN_CREDENTIALS = {
-  username: 'admin',
-  passwordHash: '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9', // SHA-256 for admin123
-};
-
 export const DEFAULT_HOMEPAGE_DATA = {
   heroTitle: 'Reliable New & Refurbished IT Hardware Solutions',
   heroSubtitle: 'Egreen Technology supplies premium Dell, HP and Lenovo business systems, thin clients and computer components with competitive pricing and dependable customer support.',
