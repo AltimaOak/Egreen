@@ -21,9 +21,15 @@ const categorySchema = z.object({
 
 const categorySlugSchema = z.object({ slug: z.string().min(1) });
 
+const publicCatalogCache = (req, res, next) => {
+  res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+  next();
+};
+
 // Public routes
-router.get('/', list);
-router.get('/:slug', validate.validateParams(categorySlugSchema), getBySlug);
+router.get('/', publicCatalogCache, list);
+router.get('/:slug', publicCatalogCache, validate.validateParams(categorySlugSchema), getBySlug);
+
 
 // Admin routes
 router.post('/', protect, requireAdmin, validate(categorySchema), create);
