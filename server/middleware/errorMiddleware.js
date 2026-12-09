@@ -58,6 +58,13 @@ const errorHandler = (err, req, res, next) => {
     code,
   });
 
+  // In production, mask all 500+ error messages to "Internal Server Error"
+  if (process.env.NODE_ENV === 'production' && statusCode >= 500) {
+    message = 'Internal Server Error';
+    code = 'INTERNAL_SERVER_ERROR';
+    details = undefined;
+  }
+
   const errorResponse = {
     message,
     code,
