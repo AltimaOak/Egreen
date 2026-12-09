@@ -12,6 +12,7 @@ const Contact = () => {
     emailAddress: '',
     productInterest: '',
     message: '',
+    website: '',
   });
   const [submitting, setSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState(null);
@@ -45,6 +46,7 @@ const Contact = () => {
         phone: formData.phoneNumber || undefined,
         companyName: formData.companyName || undefined,
         message: messageBody,
+        website: formData.website || undefined,
       });
       setSubmitStatus({
         type: 'success',
@@ -57,7 +59,9 @@ const Contact = () => {
         emailAddress: '',
         productInterest: '',
         message: '',
+        website: '',
       });
+
     } catch (err) {
       const errMsg =
         err?.error?.details?.[0]?.message ||
@@ -97,7 +101,7 @@ const Contact = () => {
             <div>
               <h4>Phone & WhatsApp</h4>
               <p>Contact: <a href="tel:+919867760106" style={{ color: 'inherit', textDecoration: 'none' }}>+91-9867760106</a></p>
-              <a href="https://wa.me/919867760106" target="_blank" rel="noreferrer" className="btn btn-outline" style={{ marginTop: '12px', borderColor: '#25D366', color: '#25D366' }}>
+              <a href="https://wa.me/919867760106" target="_blank" rel="noopener noreferrer" className="btn btn-outline" style={{ marginTop: '12px', borderColor: '#25D366', color: '#25D366' }}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px' }}><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                 Chat on WhatsApp
               </a>
@@ -123,6 +127,18 @@ const Contact = () => {
 
         <FadeUp>
           <form className="contact-form" onSubmit={handleSubmit}>
+            <div style={{ display: 'none', position: 'absolute', left: '-9999px' }} aria-hidden="true">
+              <label htmlFor="form_website">Website</label>
+              <input
+                type="text"
+                id="form_website"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                value={formData.website}
+                onChange={handleChange}
+              />
+            </div>
             <div className="form-group full" style={{ marginBottom: '8px' }}>
               <h3 className="h3">Request a Quote</h3>
             </div>
@@ -130,6 +146,7 @@ const Contact = () => {
               <label className="form-label" htmlFor="fullName">Full Name</label>
               <input type="text" id="fullName" name="fullName" className="form-control" placeholder="Enter name" required value={formData.fullName} onChange={handleChange} disabled={submitting} />
             </div>
+
             <div className="form-group">
               <label className="form-label" htmlFor="companyName">Company Name</label>
               <input type="text" id="companyName" name="companyName" className="form-control" placeholder="Enter Company Name" value={formData.companyName} onChange={handleChange} disabled={submitting} />
