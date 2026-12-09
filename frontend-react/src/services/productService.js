@@ -166,7 +166,7 @@ function toBackendPayload(form) {
 export const productService = {
   async getProducts() {
     try {
-      const data = await api.get('/api/products?limit=100');
+      const data = await api.get('/api/admin/products');
       return (data.products || []).map(toAdminProduct);
     } catch (err) {
       console.warn('Backend unavailable for products:', err.message);
@@ -190,7 +190,7 @@ export const productService = {
 
   async getProduct(id) {
     try {
-      const data = await api.get(`/api/products/${id}`);
+      const data = await api.get(`/api/admin/products/${id}`);
       return data.product ? toAdminProduct(data.product) : null;
     } catch {
       return null;
