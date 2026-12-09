@@ -47,11 +47,19 @@ async function request(endpoint, options = {}) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    // Handle token expiry specifically
-    if (response.status === 401 && data.error === 'TOKEN_EXPIRED') {
+    // Handle token expiry specifically. Note: the backend returns
+    // { error: { message, code } }, so we must compare error.code, not error.
+    if (response.status === 401 && data.error?.code === 'TOKEN_EXPIRED') {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(ADMIN_SESSION_KEY);
       window.dispatchEvent(new CustomEvent('auth:tokenExpired'));
+    }
+
+    // Handle single-device enforcement: another device logged in with this account.
+    if (response.status === 401 && data.error?.code === 'SESSION_REPLACED') {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(ADMIN_SESSION_KEY);
+      window.dispatchEvent(new CustomEvent('auth:sessionReplaced'));
     }
 
     throw new ApiError({
