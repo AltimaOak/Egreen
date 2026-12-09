@@ -40,9 +40,10 @@ function parseSpecs(specsRaw, condition) {
  * @param {object} p - Product from GET /api/products
  */
 function toCatalogProduct(p) {
-  const stockLabels = { 'In Stock': 100, 'Low Stock': 3, 'Out of stock': 0 };
-  const parsedStock = p.stock == null ? 10 : Number(p.stock);
-  const stock = Number.isFinite(parsedStock) ? parsedStock : (stockLabels[p.stock] ?? 10);
+  const inStock = typeof p.inStock === 'boolean'
+    ? p.inStock
+    : (p.stock == null ? true : (Number(p.stock) > 0 || p.stock === 'In Stock' || p.stock === 'Low Stock'));
+  const stock = inStock ? 10 : 0;
 
   const specsList = parseSpecs(p.specs, p.condition || 'Refurbished');
   const warrantySpec = specsList.find((s) => s.key && s.key.toLowerCase() === 'warranty');
@@ -88,7 +89,8 @@ function toCatalogProduct(p) {
     warranty: warranty,
     pricingTiers: pricingTiers,
     status: p.isActive ? 'Active' : 'Inactive',
-    stock: typeof stock === 'number' && !isNaN(stock) ? stock : 10,
+    inStock,
+    stock,
     condition: p.condition || 'Refurbished',
     rawSpecs: p.specs || '',
     specifications: specsList,
@@ -102,10 +104,24 @@ function toCatalogProduct(p) {
 
 /**
  * Fetch all active, customer-facing products from the backend.
+ * Uses pagination with limit=50 to fetch all available products.
  * @returns {Promise<Array<object>>} mapped catalog products
  */
 export async function fetchCatalogProducts() {
-  const data = await api.get('/api/products?limit=100');
-  return (data.products || []).map(toCatalogProduct);
+  const limit = 50;
+  let page = 1;
+  const allProducts = [];
+  let totalPages = 1;
+
+  do {
+    const data = await api.get(`/api/products?page=${page}&limit=${limit}`);
+    const products = data?.products || [];
+    allProducts.push(...products);
+    totalPages = data?.totalPages || 1;
+    page += 1;
+  } while (page <= totalPages);
+
+  return allProducts.map(toCatalogProduct);
 }
+
 
